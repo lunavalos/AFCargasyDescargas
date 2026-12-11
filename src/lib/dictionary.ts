@@ -166,6 +166,13 @@ export interface Dictionary {
     successTitle: string;
     successBody: string;
     errorBody: string;
+    sendErrorBody: string;
+    recaptchaErrorBody: string;
+    recaptchaNoticePrefix: string;
+    recaptchaPrivacyLabel: string;
+    recaptchaAndLabel: string;
+    recaptchaTermsLabel: string;
+    recaptchaNoticeSuffix: string;
   };
   footer: {
     tagline: string;
@@ -559,6 +566,16 @@ export const dictionaries: Record<Locale, Dictionary> = {
       successBody:
         "Gracias por contactarnos. Nuestro equipo revisará tu solicitud y responderá a la brevedad.",
       errorBody: "Por favor completa todos los campos requeridos.",
+      sendErrorBody:
+        "No se pudo enviar el mensaje en este momento. Inténtalo nuevamente o contáctanos por teléfono o WhatsApp.",
+      recaptchaErrorBody:
+        "No pudimos completar la verificación de seguridad (reCAPTCHA). Inténtalo nuevamente o contáctanos por teléfono o WhatsApp.",
+      recaptchaNoticePrefix:
+        "Este sitio está protegido por reCAPTCHA y se aplican la ",
+      recaptchaPrivacyLabel: "Política de Privacidad",
+      recaptchaAndLabel: " y los ",
+      recaptchaTermsLabel: "Términos de Servicio",
+      recaptchaNoticeSuffix: " de Google.",
     },
     footer: {
       tagline:
@@ -879,6 +896,16 @@ export const dictionaries: Record<Locale, Dictionary> = {
       successBody:
         "Thank you for reaching out. Our team will review your request and get back to you shortly.",
       errorBody: "Please fill in all required fields.",
+      sendErrorBody:
+        "Could not send your message right now. Please try again or reach us by phone or WhatsApp.",
+      recaptchaErrorBody:
+        "We could not complete the security verification (reCAPTCHA). Please try again or reach us by phone or WhatsApp.",
+      recaptchaNoticePrefix:
+        "This site is protected by reCAPTCHA and the Google ",
+      recaptchaPrivacyLabel: "Privacy Policy",
+      recaptchaAndLabel: " and ",
+      recaptchaTermsLabel: "Terms of Service",
+      recaptchaNoticeSuffix: " apply.",
     },
     footer: {
       tagline:

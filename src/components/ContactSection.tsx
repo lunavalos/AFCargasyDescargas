@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Script from "next/script";
 import { motion } from "framer-motion";
 import {
   MapPin,
@@ -17,6 +18,64 @@ interface ContactProps {
   dict: Dictionary;
 }
 
+declare global {
+  interface Window {
+    grecaptcha?: {
+      ready: (callback: () => void) => void;
+      execute: (
+        siteKey: string,
+        options: { action: string }
+      ) => Promise<string>;
+    };
+  }
+}
+
+const RECAPTCHA_SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY ?? "";
+const RECAPTCHA_ACTION = "contact_form";
+
+function getRecaptchaToken(siteKey: string, action: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const startTime = Date.now();
+    const maxWaitMs = 5000;
+
+    const tryExecute = () => {
+      const grecaptcha = window.grecaptcha;
+      if (grecaptcha && typeof grecaptcha.ready === "function") {
+        const timeoutId = window.setTimeout(() => {
+          reject(new Error("reCAPTCHA execution timed out"));
+        }, 10000);
+
+        grecaptcha.ready(() => {
+          grecaptcha
+            .execute(siteKey, { action })
+            .then((token) => {
+              window.clearTimeout(timeoutId);
+              if (!token) {
+                reject(new Error("Empty reCAPTCHA token"));
+                return;
+              }
+              resolve(token);
+            })
+            .catch((err) => {
+              window.clearTimeout(timeoutId);
+              reject(err);
+            });
+        });
+        return;
+      }
+
+      if (Date.now() - startTime >= maxWaitMs) {
+        reject(new Error("reCAPTCHA script not available"));
+        return;
+      }
+
+      window.setTimeout(tryExecute, 100);
+    };
+
+    tryExecute();
+  });
+}
+
 export function ContactSection({ dict }: ContactProps) {
   const [form, setForm] = useState({
     name: "",
@@ -25,7 +84,12 @@ export function ContactSection({ dict }: ContactProps) {
     message: "",
   });
   const [status, setStatus] = useState<
-    "idle" | "sending" | "success" | "validation_error" | "send_error"
+    | "idle"
+    | "sending"
+    | "success"
+    | "validation_error"
+    | "recaptcha_error"
+    | "send_error"
   >("idle");
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -36,13 +100,37 @@ export function ContactSection({ dict }: ContactProps) {
     }
 
     setStatus("sending");
+
+    let recaptchaToken = "";
+    if (RECAPTCHA_SITE_KEY) {
+      try {
+        recaptchaToken = await getRecaptchaToken(
+          RECAPTCHA_SITE_KEY,
+          RECAPTCHA_ACTION
+        );
+      } catch {
+        setStatus("recaptcha_error");
+        return;
+      }
+    }
+
     try {
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          recaptchaToken,
+        }),
       });
-      if (!res.ok) throw new Error("Request failed");
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => null);
+        if (errorData?.code === "recaptcha_failed") {
+          setStatus("recaptcha_error");
+          return;
+        }
+        throw new Error("Request failed");
+      }
       setStatus("success");
       setForm({ name: "", email: "", phone: "", message: "" });
     } catch {
@@ -55,6 +143,15 @@ export function ContactSection({ dict }: ContactProps) {
       id="contacto"
       className="relative py-24 sm:py-32 bg-white text-[#01233e] border-t border-slate-100"
     >
+      {RECAPTCHA_SITE_KEY && (
+        <Script
+          id="google-recaptcha-v3"
+          src={`https://www.google.com/recaptcha/api.js?render=${encodeURIComponent(
+            RECAPTCHA_SITE_KEY
+          )}`}
+          strategy="afterInteractive"
+        />
+      )}
         <div className="max-w-[1380px] mx-auto px-5 sm:px-8 md:px-12">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -215,7 +312,7 @@ export function ContactSection({ dict }: ContactProps) {
                   </button>
                 </div>
               ) : (
-                <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+                <form onSubmit={handleSubmit} method="POST" className="mt-8 space-y-5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     <div>
                       <label
@@ -226,7 +323,9 @@ export function ContactSection({ dict }: ContactProps) {
                       </label>
                       <input
                         id="af-name"
+                        name="name"
                         type="text"
+                        autoComplete="name"
                         required
                         value={form.name}
                         onChange={(e) =>
@@ -245,7 +344,12 @@ export function ContactSection({ dict }: ContactProps) {
                       </label>
                       <input
                         id="af-email"
+                        name="email"
                         type="email"
+                        autoComplete="email"
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
                         required
                         value={form.email}
                         onChange={(e) =>
@@ -266,7 +370,9 @@ export function ContactSection({ dict }: ContactProps) {
                     </label>
                     <input
                       id="af-phone"
+                      name="phone"
                       type="tel"
+                      autoComplete="tel"
                       value={form.phone}
                       onChange={(e) =>
                         setForm((f) => ({ ...f, phone: e.target.value }))
@@ -285,6 +391,7 @@ export function ContactSection({ dict }: ContactProps) {
                     </label>
                     <textarea
                       id="af-message"
+                      name="message"
                       rows={5}
                       required
                       value={form.message}
@@ -297,16 +404,32 @@ export function ContactSection({ dict }: ContactProps) {
                   </div>
 
                   {status === "validation_error" && (
-                    <p className="text-sm text-[#fea01e] font-medium">
+                    <p
+                      role="alert"
+                      aria-live="polite"
+                      className="text-sm text-[#fea01e] font-medium"
+                    >
                       {dict.contact.errorBody}
                     </p>
                   )}
 
+                  {status === "recaptcha_error" && (
+                    <p
+                      role="alert"
+                      aria-live="polite"
+                      className="text-sm text-[#fea01e] font-medium"
+                    >
+                      {dict.contact.recaptchaErrorBody}
+                    </p>
+                  )}
+
                   {status === "send_error" && (
-                    <p className="text-sm text-[#fea01e] font-medium">
-                      {dict.nav.languageLabel === "ES"
-                        ? "No se pudo enviar el mensaje en este momento. Inténtalo nuevamente o contáctanos por teléfono o WhatsApp."
-                        : "Could not send your message right now. Please try again or reach us by phone or WhatsApp."}
+                    <p
+                      role="alert"
+                      aria-live="polite"
+                      className="text-sm text-[#fea01e] font-medium"
+                    >
+                      {dict.contact.sendErrorBody}
                     </p>
                   )}
 
@@ -322,6 +445,30 @@ export function ContactSection({ dict }: ContactProps) {
                         : dict.contact.submitButton}
                     </span>
                   </button>
+
+                  {RECAPTCHA_SITE_KEY && (
+                    <p className="text-xs text-slate-400 leading-relaxed">
+                      {dict.contact.recaptchaNoticePrefix}
+                      <a
+                        href="https://policies.google.com/privacy"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline hover:text-[#fea01e] transition-colors"
+                      >
+                        {dict.contact.recaptchaPrivacyLabel}
+                      </a>
+                      {dict.contact.recaptchaAndLabel}
+                      <a
+                        href="https://policies.google.com/terms"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline hover:text-[#fea01e] transition-colors"
+                      >
+                        {dict.contact.recaptchaTermsLabel}
+                      </a>
+                      {dict.contact.recaptchaNoticeSuffix}
+                    </p>
+                  )}
                 </form>
               )}
             </motion.div>

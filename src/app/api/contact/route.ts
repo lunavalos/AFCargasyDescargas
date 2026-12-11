@@ -1,6 +1,18 @@
 import { NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 
+const RECAPTCHA_VERIFY_URL = "https://www.google.com/recaptcha/api/siteverify";
+const RECAPTCHA_EXPECTED_ACTION = "contact_form";
+
+interface RecaptchaVerifyResponse {
+  success: boolean;
+  score?: number;
+  action?: string;
+  challenge_ts?: string;
+  hostname?: string;
+  "error-codes"?: string[];
+}
+
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, "&amp;")
@@ -17,11 +29,90 @@ export async function POST(request: Request) {
     const email = String(body.email || "").trim();
     const phone = String(body.phone || "").trim();
     const message = String(body.message || "").trim();
+    const recaptchaToken = String(body.recaptchaToken || "").trim();
 
     if (!name || !email || !message) {
       return NextResponse.json(
         { error: "Missing required fields" },
         { status: 400 }
+      );
+    }
+
+    const recaptchaSecret = process.env.RECAPTCHA_SECRET_KEY;
+    if (!recaptchaSecret) {
+      console.error(
+        "[AF Contact Form] Missing RECAPTCHA_SECRET_KEY environment variable."
+      );
+      return NextResponse.json(
+        { error: "reCAPTCHA not configured" },
+        { status: 500 }
+      );
+    }
+
+    if (!recaptchaToken) {
+      return NextResponse.json(
+        { error: "Missing reCAPTCHA token", code: "recaptcha_failed" },
+        { status: 400 }
+      );
+    }
+
+    const parsedMinScore = Number(process.env.RECAPTCHA_MIN_SCORE ?? "0.5");
+    const minScore =
+      Number.isFinite(parsedMinScore) &&
+      parsedMinScore >= 0 &&
+      parsedMinScore <= 1
+        ? parsedMinScore
+        : 0.5;
+
+    const verifyParams = new URLSearchParams({
+      secret: recaptchaSecret,
+      response: recaptchaToken,
+    });
+    const forwardedFor = request.headers.get("x-forwarded-for");
+    const remoteIp =
+      forwardedFor?.split(",")[0]?.trim() ||
+      request.headers.get("x-real-ip")?.trim() ||
+      "";
+    if (remoteIp) {
+      verifyParams.set("remoteip", remoteIp);
+    }
+
+    const verifyRes = await fetch(RECAPTCHA_VERIFY_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: verifyParams.toString(),
+      signal: AbortSignal.timeout(8000),
+    });
+
+    if (!verifyRes.ok) {
+      console.error(
+        "[AF Contact Form] reCAPTCHA verification HTTP error:",
+        verifyRes.status
+      );
+      return NextResponse.json(
+        { error: "reCAPTCHA verification failed", code: "recaptcha_failed" },
+        { status: 502 }
+      );
+    }
+
+    const verifyData = (await verifyRes.json()) as RecaptchaVerifyResponse;
+    const isScoreValid =
+      typeof verifyData.score === "number" && verifyData.score >= minScore;
+    const isActionValid = verifyData.action === RECAPTCHA_EXPECTED_ACTION;
+
+    if (!verifyData.success || !isScoreValid || !isActionValid) {
+      console.warn("[AF Contact Form] reCAPTCHA rejected submission:", {
+        success: verifyData.success,
+        score: verifyData.score,
+        minScore,
+        action: verifyData.action,
+        errorCodes: verifyData["error-codes"],
+      });
+      return NextResponse.json(
+        { error: "reCAPTCHA verification failed", code: "recaptcha_failed" },
+        { status: 403 }
       );
     }
 

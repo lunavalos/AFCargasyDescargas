@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Barlow, Barlow_Condensed } from "next/font/google";
 import "./globals.css";
 import { dictionaries } from "@/lib/dictionary";
+import { Preloader } from "@/components/Preloader";
 
 const barlow = Barlow({
   subsets: ["latin"],
@@ -39,7 +40,10 @@ export default function RootLayout({
       lang="es"
       className={`${barlow.variable} ${barlowCondensed.variable}`}
     >
-      <body className="antialiased">{children}</body>
+      <body className="antialiased">
+        <Preloader />
+        {children}
+      </body>
     </html>
   );
 }
