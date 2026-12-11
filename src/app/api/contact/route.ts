@@ -1,8 +1,14 @@
 import { NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 
+export const runtime = "nodejs";
+
 const RECAPTCHA_VERIFY_URL = "https://www.google.com/recaptcha/api/siteverify";
 const RECAPTCHA_EXPECTED_ACTION = "contact_form";
+
+function cleanEnv(value: string | undefined): string {
+  return (value ?? "").trim().replace(/^["']|["']$/g, "");
+}
 
 interface RecaptchaVerifyResponse {
   success: boolean;
@@ -38,7 +44,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const recaptchaSecret = process.env.RECAPTCHA_SECRET_KEY;
+    const recaptchaSecret = cleanEnv(process.env.RECAPTCHA_SECRET_KEY);
     if (!recaptchaSecret) {
       console.error(
         "[AF Contact Form] Missing RECAPTCHA_SECRET_KEY environment variable."
@@ -56,7 +62,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const parsedMinScore = Number(process.env.RECAPTCHA_MIN_SCORE ?? "0.5");
+    const rawMinScore = cleanEnv(process.env.RECAPTCHA_MIN_SCORE);
+    const parsedMinScore = rawMinScore ? Number(rawMinScore) : 0.5;
     const minScore =
       Number.isFinite(parsedMinScore) &&
       parsedMinScore >= 0 &&
@@ -116,15 +123,18 @@ export async function POST(request: Request) {
       );
     }
 
-    const host = process.env.SMTP_HOST;
-    const port = Number(process.env.SMTP_PORT || 465);
-    const secure =
-      process.env.SMTP_SECURE !== undefined
-        ? process.env.SMTP_SECURE === "true"
-        : port === 465;
-    const user = process.env.SMTP_USER;
+    const host = cleanEnv(process.env.SMTP_HOST);
+    const rawPort = cleanEnv(process.env.SMTP_PORT);
+    const parsedPort = rawPort ? Number(rawPort) : 465;
+    const port = Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : 465;
+    const rawSecure = cleanEnv(process.env.SMTP_SECURE).toLowerCase();
+    const secure = rawSecure
+      ? rawSecure === "true" || rawSecure === "1" || rawSecure === "yes"
+      : port === 465;
+    const user = cleanEnv(process.env.SMTP_USER);
     const pass = process.env.SMTP_PASS;
-    const to = process.env.CONTACT_TO_EMAIL || "contacto@afcargasydescargas.com";
+    const to =
+      cleanEnv(process.env.CONTACT_TO_EMAIL) || "contacto@afcargasydescargas.com";
 
     if (!host || !user || !pass) {
       console.error("[AF Contact Form] Missing SMTP environment variables.");
@@ -138,6 +148,9 @@ export async function POST(request: Request) {
       host,
       port,
       secure,
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 15000,
       auth: {
         user,
         pass,
@@ -284,7 +297,12 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ ok: true });
   } catch (error) {
-    console.error("[AF Contact Form] SMTP error:", error);
+    console.error("[AF Contact Form] SMTP error:", {
+      host: cleanEnv(process.env.SMTP_HOST),
+      port: cleanEnv(process.env.SMTP_PORT) || "465",
+      secure: cleanEnv(process.env.SMTP_SECURE) || "(auto)",
+      error,
+    });
     return NextResponse.json(
       { error: "Failed to send message" },
       { status: 500 }
