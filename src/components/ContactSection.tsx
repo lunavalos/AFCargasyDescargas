@@ -24,14 +24,14 @@ export function ContactSection({ dict }: ContactProps) {
     phone: "",
     message: "",
   });
-  const [status, setStatus] = useState<"idle" | "sending" | "success" | "error">(
-    "idle"
-  );
+  const [status, setStatus] = useState<
+    "idle" | "sending" | "success" | "validation_error" | "send_error"
+  >("idle");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim() || !form.email.trim() || !form.message.trim()) {
-      setStatus("error");
+      setStatus("validation_error");
       return;
     }
 
@@ -46,7 +46,7 @@ export function ContactSection({ dict }: ContactProps) {
       setStatus("success");
       setForm({ name: "", email: "", phone: "", message: "" });
     } catch {
-      setStatus("error");
+      setStatus("send_error");
     }
   };
 
@@ -296,9 +296,17 @@ export function ContactSection({ dict }: ContactProps) {
                     />
                   </div>
 
-                  {status === "error" && (
+                  {status === "validation_error" && (
                     <p className="text-sm text-[#fea01e] font-medium">
                       {dict.contact.errorBody}
+                    </p>
+                  )}
+
+                  {status === "send_error" && (
+                    <p className="text-sm text-[#fea01e] font-medium">
+                      {dict.nav.languageLabel === "ES"
+                        ? "No se pudo enviar el mensaje en este momento. Inténtalo nuevamente o contáctanos por teléfono o WhatsApp."
+                        : "Could not send your message right now. Please try again or reach us by phone or WhatsApp."}
                     </p>
                   )}
 

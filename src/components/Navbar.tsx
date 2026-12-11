@@ -14,41 +14,7 @@ interface NavbarProps {
 export function Navbar({ dict, locale }: NavbarProps) {
   const [langOpen, setLangOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [isOverWhite, setIsOverWhite] = useState(false);
   const langRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let rafId = 0;
-
-    const checkSectionBehindHeader = () => {
-      const probeY = 48; // vertical center of the fixed header
-      const blocks = document.querySelectorAll<HTMLElement>("main section, footer");
-      let overWhite = false;
-
-      for (const el of blocks) {
-        const rect = el.getBoundingClientRect();
-        if (rect.top <= probeY && rect.bottom >= probeY) {
-          overWhite = el.classList.contains("bg-white");
-          break;
-        }
-      }
-      setIsOverWhite(overWhite);
-    };
-
-    const onScrollOrResize = () => {
-      cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(checkSectionBehindHeader);
-    };
-
-    checkSectionBehindHeader();
-    window.addEventListener("scroll", onScrollOrResize, { passive: true });
-    window.addEventListener("resize", onScrollOrResize, { passive: true });
-    return () => {
-      cancelAnimationFrame(rafId);
-      window.removeEventListener("scroll", onScrollOrResize);
-      window.removeEventListener("resize", onScrollOrResize);
-    };
-  }, []);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -80,23 +46,14 @@ export function Navbar({ dict, locale }: NavbarProps) {
         transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
         className="fixed top-4 md:top-6 left-0 right-0 z-50 px-4 md:px-8 pointer-events-none"
       >
-        {/* Desktop Unified Full-Width Split-Wing Header */}
-        <div className="hidden lg:flex max-w-[1440px] mx-auto items-center justify-between gap-3">
-          {/* Left Unified Wing: Phone on far left + Nav Links, ending in angled cut */}
-          <div className="pointer-events-auto relative flex-1 h-12 flex items-center justify-between pl-6 pr-12">
-            {/* Clipped solid navy background layer */}
-            <div
-              style={{
-                clipPath: "polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%)",
-              }}
-              className="absolute inset-0 rounded-l-full bg-[#01233e]"
-            />
-
-            {/* Far Left Phone */}
+        {/* Desktop Single Continuous Full-Width Bar (no center gap) */}
+        <div className="pointer-events-auto hidden lg:flex max-w-[1440px] mx-auto items-center justify-between h-12 px-6 rounded-full bg-[#01233e]">
+          {/* Left Side: Phone on far left + Left Nav Links */}
+          <div className="flex-1 flex items-center justify-between pr-8">
             <a
               href={CONTACT_INFO.phones[1].href}
               title={dict.nav.callNow}
-              className="relative z-10 group flex items-center gap-2.5 text-white/90 hover:text-white transition-colors"
+              className="group flex items-center gap-2.5 text-white/90 hover:text-white transition-colors"
             >
               <Phone className="w-4 h-4 text-[#fea01e] transition-transform duration-200 group-hover:scale-110" />
               <span className="text-xs font-medium tracking-wider whitespace-nowrap">
@@ -104,8 +61,7 @@ export function Navbar({ dict, locale }: NavbarProps) {
               </span>
             </a>
 
-            {/* Left Nav Links */}
-            <nav aria-label="Primary Left" className="relative z-10 flex items-center gap-7">
+            <nav aria-label="Primary Left" className="flex items-center gap-7">
               {leftLinks.map((item) => (
                 <a
                   key={item.href}
@@ -118,35 +74,22 @@ export function Navbar({ dict, locale }: NavbarProps) {
             </nav>
           </div>
 
-          {/* Center Free-Floating Logo — white over dark sections, original dark navy over white sections */}
+          {/* Center White Logo (integrated seamlessly into the continuous bar) */}
           <a
             href="#inicio"
             aria-label="AF Cargas y Descargas"
-            className="pointer-events-auto group relative z-10 flex items-center justify-center px-2 py-1 hover:scale-105 transition-transform duration-300 shrink-0"
+            className="group relative z-10 flex items-center justify-center px-3 py-1 hover:scale-105 transition-transform duration-300 shrink-0"
           >
             <img
               src="/images/mail-logo.png"
               alt="AF Cargas y Descargas"
-              className={`h-7 xl:h-8 w-auto object-contain transition-all duration-300 ${
-                isOverWhite
-                  ? "brightness-100 invert-0 drop-shadow-none"
-                  : "brightness-0 invert drop-shadow-[0_4px_14px_rgba(0,0,0,0.65)]"
-              }`}
+              className="h-6 xl:h-[26px] w-auto object-contain brightness-0 invert"
             />
           </a>
 
-          {/* Right Unified Wing: Angled start + Nav Links + Language Switcher on far right */}
-          <div className="pointer-events-auto relative flex-1 h-12 flex items-center justify-between pl-12 pr-6">
-            {/* Clipped solid navy background layer */}
-            <div
-              style={{
-                clipPath: "polygon(0 0, 100% 0, 100% 100%, 16px 100%)",
-              }}
-              className="absolute inset-0 rounded-r-full bg-[#01233e]"
-            />
-
-            {/* Right Nav Links */}
-            <nav aria-label="Primary Right" className="relative z-10 flex items-center gap-7">
+          {/* Right Side: Right Nav Links + Language Switcher on far right */}
+          <div className="flex-1 flex items-center justify-between pl-8">
+            <nav aria-label="Primary Right" className="flex items-center gap-7">
               {rightLinks.map((item) => (
                 <a
                   key={item.href}
@@ -158,7 +101,6 @@ export function Navbar({ dict, locale }: NavbarProps) {
               ))}
             </nav>
 
-            {/* Far Right Language Switcher */}
             <div ref={langRef} className="relative z-20">
               <button
                 type="button"
@@ -249,7 +191,7 @@ export function Navbar({ dict, locale }: NavbarProps) {
             <Link
               href={locale === "es" ? "/en" : "/"}
               className="flex items-center gap-1.5 text-xs font-semibold text-white"
-              aria-label="Switch language"
+              aria-label={locale === "es" ? "Cambiar idioma" : "Switch language"}
             >
               <img
                 src={locale === "es" ? "/images/en-flag.webp" : "/images/es-flag.webp"}
