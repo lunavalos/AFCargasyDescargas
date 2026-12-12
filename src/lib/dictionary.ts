@@ -194,9 +194,9 @@ export const CONTACT_INFO = {
   youtubeUrl: "https://www.youtube.com/watch?v=Mqs6ILkuvpg",
   youtubeEmbedId: "Mqs6ILkuvpg",
   mapsEmbedUrl:
-    "https://maps.google.com/maps?q=25.46830638377075,-100.99437138498504+(AF+Cargas+y+Descargas)&t=&z=16&ie=UTF8&iwloc=B&output=embed",
+    "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d1800!2d-100.9923594!3d25.4692672!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x86886de2bd2df999%3A0x825bbba4d1782704!2sAF%20Cargas%20y%20Descargas!5e0!3m2!1ses!2smx!4v1",
   mapsDirectionsUrl:
-    "https://www.google.com/maps/dir/?api=1&destination=25.46830638377075,-100.99437138498504",
+    "https://www.google.com/maps/dir/?api=1&destination=25.4692672,-100.9923594",
 };
 
 export const CLIENT_LOGOS = [

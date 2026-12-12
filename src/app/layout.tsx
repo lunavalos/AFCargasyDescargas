@@ -22,6 +22,11 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://afcargasydescargas.com"),
   title: dictionaries.es.meta.title,
   description: dictionaries.es.meta.description,
+  icons: {
+    icon: [{ url: "/images/favicon.png", type: "image/png" }],
+    shortcut: "/images/favicon.png",
+    apple: "/images/favicon.png",
+  },
   openGraph: {
     title: dictionaries.es.meta.title,
     description: dictionaries.es.meta.description,
